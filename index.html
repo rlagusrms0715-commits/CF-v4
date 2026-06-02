@@ -1,0 +1,1817 @@
+import React, { useState, useEffect } from 'react';
+
+// =========================================================================
+// [안전 도구] 로컬 스토리지 안전 래퍼 (iframe 보안 에러 원천 차단)
+// =========================================================================
+const getSafeLocalStorage = (key, fallback) => {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved ? JSON.parse(saved) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+};
+
+const setSafeLocalStorage = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (e) {
+    // 보안 정책 에러 발생 시 무중단 메모리 유지
+  }
+};
+
+// =========================================================================
+// [커스텀 SVG 아이콘] 외부 모듈 로드 실패로 인한 화면 먹통 현상 완전 방지
+// =========================================================================
+const Icons = {
+  Dumbbell: () => (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-10.5m-10.5 6l10.5-10.5m-3 16.5l10.5-10.5m-7.5 13.5l7.5-7.5M3 18h1.5m15 0H21M4.5 18a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm15 0a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />
+    </svg>
+  ),
+  ChevronLeft: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+    </svg>
+  ),
+  ChevronRight: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+    </svg>
+  ),
+  Settings: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.43l-1.003.828c-.293.241-.438.613-.43.992a6.723 6.723 0 010 .22c-.007.38.138.75.43.992l1.004.827c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.43l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.22c.007-.38-.138-.75-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.28z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+  ),
+  BookOpen: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+    </svg>
+  ),
+  Plus: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+    </svg>
+  ),
+  Trash: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+    </svg>
+  ),
+  Flame: () => (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.25 8.25 0 01-5.361-4.39 8.25 8.25 0 0011.722 0z" />
+    </svg>
+  ),
+  ClipboardList: () => (
+    <svg className="w-5 h-5 text-slate-800" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+    </svg>
+  ),
+  AlertTriangle: () => (
+    <svg className="w-4.5 h-4.5 text-rose-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+    </svg>
+  )
+};
+
+// =========================================================================
+// [기본 데이터] 체조 10분 EMOM 조합 매트릭스
+// =========================================================================
+const gymnasticsCombos = [
+  { id: 1, moveA: 'spu', moveAName: 'Strict Pull-up (SPU)', moveB: 'hspu', moveBName: 'Handstand Push-up (HSPU)', style: '상체 수직 밀고 당기기 근력 단련' },
+  { id: 2, moveA: 'bmu', moveAName: 'Bar Muscle-up (BMU)', moveB: 'ww', moveBName: 'Wall Walk (WW)', style: '최상급 기교 및 어깨 수직 정렬 스트레스 대응' },
+  { id: 3, moveA: 'bpu', moveAName: 'Butterfly Pull-up (BPU)', moveB: 'hsw', moveBName: 'Handstand Walk (HSW)', style: '크로스핏 실전 스피드 및 코어 제어 융합' },
+  { id: 4, moveA: 'ctb', moveAName: 'Chest to Bar (CTB)', moveB: 'spu', moveBName: 'Strict Pull-up (SPU)', style: '단기간 당기기 무산소 한계 역치 확장' },
+  { id: 5, moveA: 'hspu', moveAName: 'Handstand Push-up (HSPU)', moveB: 'bmu', moveBName: 'Bar Muscle-up (BMU)', style: '엘리트급 상체 체조 폭발적 복합 세션' },
+  { id: 6, moveA: 'hsw', moveAName: 'Handstand Walk (HSW)', moveB: 'ctb', moveBName: 'Chest to Bar (CTB)', style: '어깨 수직 고립 하중 가속 및 리드미컬 풀업' },
+  { id: 7, moveA: 'ww', moveAName: 'Wall Walk (WW)', moveB: 'bpu', moveBName: 'Butterfly Pull-up (BPU)', style: '전인 전면 활성화 및 키핑 파워의 결합' },
+  { id: 8, moveA: 'spu', moveAName: 'Strict Pull-up (SPU)', moveB: 'hspu', moveBName: 'Handstand Push-up (HSPU)', style: '어깨 대칭 밸런스 복원 루틴' },
+  { id: 9, moveA: 'bmu', moveAName: 'Bar Muscle-up (BMU)', moveB: 'ww', moveBName: 'Wall Walk (WW)', style: '상체 상호 보완 협응력 고도 유지' },
+  { id: 10, moveA: 'bpu', moveAName: 'Butterfly Pull-up (BPU)', moveB: 'hsw', moveBName: 'Handstand Walk (HSW)', style: '경기 시간 단축을 위한 코디네이션' }
+];
+
+export default function App() {
+  // --- 1. 상태 정의 (State) ---
+  const [activeMenu, setActiveMenu] = useState('log'); // 'log' (훈련일지), 'settings' (설정)
+  const [logStep, setLogStep] = useState('sport-select'); // 'sport-select', 'week-select', 'session'
+  const [barWeight, setBarWeight] = useState(45); // LBS 기준 기본 올림픽 바벨 45lbs로 고정
+
+  const [selectedSport, setSelectedSport] = useState(null); 
+  const [selectedWorkout, setSelectedWorkout] = useState(null); 
+  const [selectedWeek, setSelectedWeek] = useState(1);
+  const [selectedGymComboId, setSelectedGymComboId] = useState(null);
+
+  // 커스텀 컨펌 모달 상태
+  const [confirmModal, setConfirmModal] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    onConfirm: null
+  });
+
+  // 1RM 데이터베이스 (LBS 기준 단위 변환 적용)
+  const [oneRepMax, setOneRepMax] = useState(() => {
+    return getSafeLocalStorage('jamjam_1rm_pro_lbs_v4', {
+      snatch: 175,
+      cleanJerk: 220,
+      frontSquat: 265,
+      backSquat: 315,
+      deadlift: 365,
+      ohp: 135
+    });
+  });
+
+  // 체조 개별 동작 데이터베이스
+  const [gymMovements, setGymMovements] = useState(() => {
+    return getSafeLocalStorage('jamjam_gym_moves_v4', [
+      { key: 'spu', label: '엄격 풀업 (Strict Pull-Up)', unit: '회', max: 15 },
+      { key: 'hspu', label: '물구나무 푸시업 (HSPU)', unit: '회', max: 20 },
+      { key: 'bmu', label: '바 머슬업 (Bar Muscle-Up)', unit: '회', max: 8 },
+      { key: 'ww', label: '월 워크 (Wall Walk)', unit: '회', max: 5 },
+      { key: 'bpu', label: '나비 풀업 (Butterfly Pull-Up)', unit: '회', max: 25 },
+      { key: 'hsw', label: '물구나무 서서 걷기 (HS Walk)', unit: 'm', max: 15 },
+      { key: 'ctb', label: '체스트 투 바 (Chest to Bar)', unit: '회', max: 18 }
+    ]);
+  });
+
+  // 체조 EMOM 조합 데이터베이스
+  const [gymCombos, setGymCombos] = useState(() => {
+    return getSafeLocalStorage('jamjam_gym_combos_v4', [
+      { id: 1, moveA: 'spu', moveB: 'hspu', style: '상체 수직 밀고 당기기 근력 단련' },
+      { id: 2, moveA: 'bmu', moveB: 'ww', style: '최상급 기교 및 어깨 수직 정렬 스트레스 대응' },
+      { id: 3, moveA: 'bpu', moveB: 'hsw', style: '실전 스피드 및 코어 제어 융합' },
+      { id: 4, moveA: 'ctb', moveB: 'spu', style: '단기간 당기기 무산소 한계 역치 확장' },
+      { id: 5, moveA: 'hspu', moveB: 'bmu', style: '상체 체조 폭발적 복합 세션' },
+      { id: 6, moveA: 'hsw', moveB: 'ctb', style: '어깨 수직 고립 하중 가속 및 리드미컬 풀업' },
+      { id: 7, moveA: 'ww', moveB: 'bpu', style: '전인 전면 활성화 및 키핑 파워의 결합' },
+      { id: 8, moveA: 'spu', moveB: 'hspu', style: '어깨 대칭 밸런스 복원 루틴' },
+      { id: 9, moveA: 'bmu', moveB: 'ww', style: '상체 상호 보완 협응력 고도 유지' },
+      { id: 10, moveA: 'bpu', moveB: 'hsw', style: '경기 시간 단축을 위한 코디네이션' }
+    ]);
+  });
+
+  // 동적 생성 및 설정 입력 값
+  const [newMoveKey, setNewMoveKey] = useState('');
+  const [newMoveLabel, setNewMoveLabel] = useState('');
+  const [newMoveUnit, setNewMoveUnit] = useState('회');
+  const [newMoveMax, setNewMoveMax] = useState(10);
+
+  const [newComboMoveA, setNewComboMoveA] = useState('');
+  const [newComboMoveB, setNewComboMoveB] = useState('');
+  const [newComboStyle, setNewComboStyle] = useState('');
+
+  // 로컬 스토리지 동기화
+  useEffect(() => {
+    setSafeLocalStorage('jamjam_1rm_pro_lbs_v4', oneRepMax);
+  }, [oneRepMax]);
+
+  useEffect(() => {
+    setSafeLocalStorage('jamjam_gym_moves_v4', gymMovements);
+  }, [gymMovements]);
+
+  useEffect(() => {
+    setSafeLocalStorage('jamjam_gym_combos_v4', gymCombos);
+  }, [gymCombos]);
+
+  // --- 2. 보조 계산 함수 (Math & Scientific Formulas) ---
+  const getRMKey = (workout) => {
+    if (workout === 'clean-jerk') return 'cleanJerk';
+    if (workout === 'front-squat') return 'frontSquat';
+    if (workout === 'back-squat') return 'backSquat';
+    return workout; // 'snatch', 'deadlift', 'ohp'
+  };
+
+  const calc5RM = (oneRM) => {
+    return Math.round((oneRM * 0.86) * 10) / 10;
+  };
+
+  // LBS 환경에서는 표준 원판 5lbs 단위 반올림이 가장 실전적입니다.
+  const roundToPlate = (weight) => {
+    return Math.round(weight / 5) * 5;
+  };
+
+  // LBS 원판 세팅 자동 계산기 (한 측에 꽂는 45, 35, 25, 10, 5, 2.5 lbs 표준 원판 대응)
+  const calculatePlates = (targetWeight, bar) => {
+    const numericWeight = parseFloat(targetWeight);
+    if (isNaN(numericWeight) || numericWeight <= bar) return '원판 없음 (빈 바벨)';
+    const sideWeight = (numericWeight - bar) / 2;
+    const availablePlates = [45, 35, 25, 10, 5, 2.5];
+    let remaining = sideWeight;
+    const platesUsed = [];
+
+    for (let plate of availablePlates) {
+      while (remaining >= plate - 0.01) {
+        platesUsed.push(plate);
+        remaining -= plate;
+      }
+    }
+
+    if (platesUsed.length === 0) return '원판 없음';
+    
+    const counts = {};
+    platesUsed.forEach(p => {
+      counts[p] = (counts[p] || 0) + 1;
+    });
+
+    return Object.entries(counts)
+      .map(([plate, count]) => `${plate}lbs × ${count}`)
+      .join(', ');
+  };
+
+  // --- 3. 스포츠 과학 기반 워밍업 가이드라인 생성기 ---
+  const getWarmupProtocol = (workoutKey) => {
+    const key = getRMKey(workoutKey);
+    const rm = oneRepMax[key] || 200;
+    const bar = barWeight;
+
+    return [
+      { step: 1, pct: 0, weight: bar, reps: "8-10회", desc: "공 바벨 기동성 점검", note: "바 패스 정렬 및 주요 관절 기동성 유도" },
+      { step: 2, pct: 45, weight: Math.max(bar, roundToPlate(rm * 0.45)), reps: "5회", desc: "신경근 가벼운 활성", note: "빠르고 가속력 있는 확장 수축" },
+      { step: 3, pct: 60, weight: Math.max(bar, roundToPlate(rm * 0.60)), reps: "3회", desc: "근섬유 점진 동원", note: "안정된 복압 유지 및 척추 기립 긴장 유도" },
+      { step: 4, pct: 75, weight: Math.max(bar, roundToPlate(rm * 0.75)), reps: "1-2회", desc: "고중량 감각 인지", note: "본 세션 전 고부하에 대한 기전 준비" }
+    ];
+  };
+
+  // 특정 동작 정보 매핑 함수
+  const findMovement = (key) => {
+    return gymMovements.find(m => m.key === key) || { key: 'none', label: '(삭제된 동작)', unit: '회', max: 0 };
+  };
+
+  // --- 4. 역도 및 스트렝스 정밀 처방전 로더 (`parts` 통합 배열 구조) ---
+  const getWeightliftingSession = (workout, week) => {
+    const key = getRMKey(workout);
+    const rm = oneRepMax[key] || 200;
+
+    // 10주차 루프에 필수적인 루틴 배열
+    const snatchW10Routine = [
+      { percentage: 55, reps: '3-5회 기술 점검' },
+      { percentage: 67, reps: '2-3회 빌드업' },
+      { percentage: 77, reps: '1-2회 안정화' },
+      { percentage: 87, reps: '1회 최고 집중' },
+      { percentage: 95, reps: '1회 한계 측정' },
+      { percentage: 100, reps: '1RM 신기록 도전!' }
+    ];
+
+    const cjW10Routine = [
+      { percentage: 55, reps: '3-5회 가벼운 정밀 세팅' },
+      { percentage: 68, reps: '2-3회 스피드 드라이브' },
+      { percentage: 78, reps: '1-2회 캐칭 정지 고정' },
+      { percentage: 88, reps: '1회 최고 몰입 성공' },
+      { percentage: 95, reps: '1회 한계 측정 시도' },
+      { percentage: 101, reps: '새로운 명예의 1RM 도전!' }
+    ];
+
+    if (workout === 'snatch') {
+      switch(week) {
+        case 1:
+          return {
+            title: "스내치 1주차 Base Phase",
+            parts: [
+              {
+                name: "역도 A (Rest: 1분)",
+                desc: "1x [ 3 Muscle Snatches + 1 Snatch Balance ] - 4 Sets",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1세트 가벼운 움직임 셋팅" },
+                  { pct: 44, weight: roundToPlate(rm * 0.44), note: "2세트 수직선 정렬 집중" },
+                  { pct: 48, weight: roundToPlate(rm * 0.48), note: "3세트 턴오버 속도 자극" },
+                  { pct: 52, weight: roundToPlate(rm * 0.52), note: "4세트 도전 가능한 상한선 도달" }
+                ],
+                notes: "매 라운드 점진적으로 무게를 올리며, 가장 엄격한 궤적 통제에만 집중하십시오."
+              },
+              {
+                name: "역도 B (Every 2 mins for 12 mins)",
+                desc: "Snatch 2 reps (6 Sets, Not Touch-and-Go)",
+                sets: [
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "Sets 1-3: 80% 일관적인 수축 지배" },
+                  { pct: 83, weight: roundToPlate(rm * 0.83), note: "Sets 4-6: 80%+ 수준의 정밀 싱글 드롭 셋팅" }
+                ],
+                notes: "매 회 무조건 완벽하게 바벨을 내려놓고 리셋한 뒤 다음 리프팅을 시작해야 합니다."
+              }
+            ]
+          };
+        case 2:
+          return {
+            title: "스내치 2주차 Muscle & Balance Combo",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 1 Muscle Snatch + 2 Snatch Balances + 3 Overhead Squats ] - 4 Sets",
+                sets: [
+                  { pct: 42, weight: roundToPlate(rm * 0.42), note: "1세트 기성 확보" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "2세트 락아웃 점검" },
+                  { pct: 48, weight: roundToPlate(rm * 0.48), note: "3세트 견갑 고정 지탱" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "4세트 목표 50% 완성" }
+                ],
+                notes: "스내치 밸런스 동작 시 지면을 민첩하게 밀치며 받는 동작을 연마하세요."
+              },
+              {
+                name: "역도 B (Every 3 mins for 12 mins)",
+                desc: "Snatch 4 reps (4 Sets)",
+                sets: [
+                  { pct: 82, weight: roundToPlate(rm * 0.82), note: "Sets 1-2: 82% 궤적 통제" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Sets 3-4: 85% 한계 강타" }
+                ],
+                notes: "동작 간 호흡을 단단히 고정하고 하향 드롭 속도를 극대화하십시오."
+              }
+            ]
+          };
+        case 3:
+          return {
+            title: "스내치 3주차 Power & Floating Phase",
+            parts: [
+              {
+                name: "역도 A (Every 1:30 for 7:30)",
+                desc: "1x [ 1 Power Snatch + 1 Floating Snatch + 1 Snatch Balance ] - 5 Sets",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "1세트 시작" },
+                  { pct: 53, weight: roundToPlate(rm * 0.53), note: "2세트 제어" },
+                  { pct: 56, weight: roundToPlate(rm * 0.56), note: "3세트 스피드" },
+                  { pct: 59, weight: roundToPlate(rm * 0.59), note: "4세트 장력 확보" },
+                  { pct: 62, weight: roundToPlate(rm * 0.62), note: "5세트 목표 완성" }
+                ],
+                notes: "플로팅 단계에서는 바가 지면에 절대 닿아서는 안 되며 무릎 아래 3cm 수준에서 엄격 제동해야 합니다."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "Snatch 2-2-2-2-2-2-2-1-1 (Wave Load)",
+                sets: [
+                  { pct: 77, weight: roundToPlate(rm * 0.77), note: "3세트 x 2회" },
+                  { pct: 82, weight: roundToPlate(rm * 0.82), note: "2세트 x 2회" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "2세트 x 2회" },
+                  { pct: 89, weight: roundToPlate(rm * 0.89), note: "2세트 x 1회" }
+                ],
+                notes: "점진적 가중치 웨이브 세션입니다. 매 리프팅 전 수축 정렬을 완벽하게 가집니다."
+              }
+            ]
+          };
+        case 4:
+          return {
+            title: "스내치 4주차 Real Peak Preparation",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 1 Power Snatch + 1 Snatch + 1 Snatch Balance ] - 4 Sets",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "1세트 수직 정위치" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "2세트 가속 반사" },
+                  { pct: 60, weight: roundToPlate(rm * 0.60), note: "3세트 가동 잠금" },
+                  { pct: 65, weight: roundToPlate(rm * 0.65), note: "4세트 상한 달성" }
+                ],
+                notes: "50-65%의 중대역 강도에서 완곡한 테크닉 스피드를 점검하는 단계입니다."
+              },
+              {
+                name: "역도 B (Every 2:30, 6 Sets)",
+                desc: "Snatch 3-3-2-1-1-1",
+                sets: [
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "Sets 1-2 (3 Snatches)" },
+                  { pct: 84, weight: roundToPlate(rm * 0.84), note: "Set 3 (2 Snatches)" },
+                  { pct: 88, weight: roundToPlate(rm * 0.88), note: "Sets 4-6 (1 Snatch @ 88%+)" }
+                ],
+                notes: "터치앤고 없이 매 회 리셋에만 초점을 맞춥니다."
+              }
+            ]
+          };
+        case 5:
+          return {
+            title: "스내치 5주차 Unbroken Time Frame Challenge",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "5x [ 1 Muscle Snatch + 1 Floating Squat Snatch + 1 Drop Snatch + 1 Overhead Squat ]",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1~2세트 속도 위주 기동" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "3~4세트 하중 대응 유도" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "5세트 수직 고정 완성" }
+                ],
+                notes: "스쿼트 동작과 등 뒤 드롭 스내치의 유기적인 중심 이동 연계에 주안점을 둡니다."
+              },
+              {
+                name: "역도 B (Every 2:30-3:00)",
+                desc: "1 Floating Squat Snatch + Rest 20s + 1 Squat Snatch + Rest 20s + 1 Squat Snatch + 1 Overhead Squat",
+                sets: [
+                  { pct: 75, weight: roundToPlate(rm * 0.75), note: "최저 75%에서 부드럽게 점증 시작" },
+                  { pct: 90, weight: roundToPlate(rm * 0.90), note: "최대 90% 이하 수평적 한계 제어 완성" }
+                ],
+                notes: "세트 내부의 주어진 20초 짧은 간격을 타이트하게 유지하여 운동 단위를 강타하세요."
+              }
+            ]
+          };
+        case 6:
+          return {
+            title: "스내치 6주차 Technique Wave Phase",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 2 Power Snatches + 1 Snatch + 2 Overhead Squats ] - 5 Sets",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "1~2세트 정교함 극대화" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "3~4세트 상체 오버헤드 장락" },
+                  { pct: 60, weight: roundToPlate(rm * 0.60), note: "5세트 기술적 최적화 완성" }
+                ],
+                notes: "최고의 폼을 사수하기 위해 가벼운 무게 영역을 일정하게 점유하십시오."
+              },
+              {
+                name: "역도 B (3 Waves of 3-2-1, Touch & Go)",
+                desc: "Squat Snatch 3-2-1 Waves (Rest < 60s inside wave)",
+                sets: [
+                  { pct: 65, weight: roundToPlate(rm * 0.65), note: "3 reps" },
+                  { pct: 72, weight: roundToPlate(rm * 0.72), note: "2 reps" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "1 rep" }
+                ],
+                notes: "웨이브 세트 사이 쉬어가는 리커버리는 자율이며, 세트 내부 간격만 타이트하게 제어하십시오."
+              }
+            ]
+          };
+        case 7:
+          return {
+            title: "스내치 7주차 Speed & Unbroken Load",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 2 Power Snatches + 1 Squat Snatch ] - 3 to 4 Sets",
+                sets: [
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "1세트 기민성 사수" },
+                  { pct: 60, weight: roundToPlate(rm * 0.60), note: "2세트 타점 확보" },
+                  { pct: 65, weight: roundToPlate(rm * 0.65), note: "3~4세트 드롭 집중" }
+                ],
+                notes: "터치앤고가 아님에 각별히 주안점을 두십시오."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "1x [ 1 Squat Snatch + 1 Hang Squat Snatch + 1 Snatch Balance + 1 Squat Snatch ] (Unbroken)",
+                sets: [
+                  { pct: 77, weight: roundToPlate(rm * 0.77), note: "시작 무게 77% 세팅" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "최종 세팅 시 5~10lbs 미세 증량 도전" }
+                ],
+                notes: "콤플렉스의 마지막 리프팅 전 임의 가산을 통해 강력한 추진력을 이끌어내십시오."
+              }
+            ]
+          };
+        case 8:
+          return {
+            title: "스내치 8주차 Intense Power & Heavy Singles",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1 Muscle Snatch + Rest 10s + 3 Power Snatches + 1 Overhead Squat",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1~2세트 수축 각 확보" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "3~4세트 리듬 복원" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "5세트 수평적 제어" }
+                ],
+                notes: "세트 내 중간 10초 인터벌을 일정히 제어하여 고속 파워를 유인하세요."
+              },
+              {
+                name: "역도 B (Rest: 자율, Max 30s rest between reps)",
+                desc: "Snatch Singles Progression (7 Sets)",
+                sets: [
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "3세트 x 2회" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "2세트 x 2회" },
+                  { pct: 88, weight: roundToPlate(rm * 0.88), note: "1세트 x 1회" },
+                  { pct: 90, weight: roundToPlate(rm * 0.90), note: "1세트 x 1회" }
+                ],
+                notes: "어떠한 실패도 없는 완벽한 성공만을 수립하는 신경적 가소성 세션입니다."
+              }
+            ]
+          };
+        case 9:
+          return {
+            title: "스내치 9주차 Tapering & High-End Maintenance",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "Hang Muscle Snatch 3-3-3-3-3",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1세트 둔근 폭발 유인" },
+                  { pct: 47, weight: roundToPlate(rm * 0.47), note: "2~3세트 수축 스피드 유지" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "4~5세트 기립 고정 완료" }
+                ],
+                notes: "Tapering 주차로서 가벼운 근수축 작용에만 주력하십시오."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "Snatch 1-1-1-1-1",
+                sets: [
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "안정화 싱글 빌드" },
+                  { pct: 91, weight: roundToPlate(rm * 0.91), note: "90%~92% 수준 한계 터치" }
+                ],
+                notes: "과부하 자극을 단시간 유지하여 기동성을 다집니다."
+              },
+              {
+                name: "역도 C (Every 2:00, 4 sets)",
+                desc: "1 Snatch @ 85% 1RM",
+                sets: [
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "정밀 복제 싱글 4회 연속 수행" }
+                ],
+                notes: "안정적인 85% 고정강도 제어 세팅입니다."
+              }
+            ]
+          };
+        case 10:
+          return {
+            title: "스내치 10주차 The Judgment Day (1RM 측정)",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "3 Muscle Snatches + 3 Snatch Balances + 3 Overhead Squats (Unbroken)",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "전신 동조 극대화" }
+                ],
+                notes: "기립 근육 정렬 및 코어의 탄성을 완벽하게 장착하십시오."
+              },
+              {
+                name: "역도 B (20 Mins Limit 1RM Showdown)",
+                desc: "Snatch : New 1 Rep Max Target!",
+                sets: snatchW10Routine.map(step => ({
+                  pct: step.percentage,
+                  weight: roundToPlate(rm * (step.percentage / 100)),
+                  note: step.reps
+                })),
+                notes: "20분 한계 속에서 영리하고 과감한 중량 가중치 결정을 내리십시오."
+              },
+              {
+                name: "역도 C (Every 1:30 for 9 mins)",
+                desc: "1 Snatch @ 85% of today's new 1RM",
+                sets: [
+                  { pct: 85, weight: "오늘 달성한 신기록의 85% 자동 적용", note: "새로운 신경 한계선 각인 완료" }
+                ],
+                notes: "새 중량 타겟팅의 신경 피드백을 단단하게 체화하며 마무리 짓습니다."
+              }
+            ]
+          };
+        default:
+          return null;
+      }
+    }
+    
+    else if (workout === 'clean-jerk') {
+      switch(week) {
+        case 1:
+          return {
+            title: "클린앤저크 1주차 Build-Up Phase",
+            parts: [
+              {
+                name: "역도 A (Every 1 min for 5 mins)",
+                desc: "1x [ 3 Muscle Cleans + 1 Push Jerk + 1 Split Jerk ] (Unbroken)",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1~2세트 발목 추진" },
+                  { pct: 48, weight: roundToPlate(rm * 0.48), note: "3~4세트 속도 각 확보" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "5세트 스플릿 수직 착지 정렬" }
+                ],
+                notes: "1분 단위 점진적 고밀도 웜업 수축 세션입니다."
+              },
+              {
+                name: "역도 B (Every 2 mins for 10 mins)",
+                desc: "1x [ 1 Clean + 1 Front Squat + 1 Split Jerk ] (5 Sets)",
+                sets: [
+                  { pct: 75, weight: roundToPlate(rm * 0.75), note: "Sets 1-3: 75% 궤도 고착" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "Set 4: 80% 쇄골 고정 장력" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Set 5: 85% 최종 저크 랜딩" }
+                ],
+                notes: "프런트 스쿼트 기립 시 몸통 중심선 유지를 최우선으로 가져가세요."
+              }
+            ]
+          };
+        case 2:
+          return {
+            title: "클린앤저크 2주차 Catch Hold & Clean Strength",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 1 Hang Squat Clean + 2 Front Squats + 3 Split Jerks ] - 4 Sets",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1세트 가속 셋업" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "2세트 기동선 유지" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "3세트 쇄골 기전 안착" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "4세트 최종 저크 수신 2초 정지!" }
+                ],
+                notes: "마지막 네 번째 스플릿 저크 랜딩 포지션에서 칼같이 2초간 정지하여 균형력을 가집니다."
+              },
+              {
+                name: "역도 B (Every 2 mins for 12 mins)",
+                desc: "1x [ 2 Squat Cleans + 1 Split Jerk ] - 6 Sets (Not Touch-and-Go)",
+                sets: [
+                  { pct: 75, weight: roundToPlate(rm * 0.75), note: "Sets 1-2" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "Sets 3-4" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Sets 5-6" }
+                ],
+                notes: "터치앤고를 절대 금지하며 클린 간 완전히 리셋하여 단발 스피드로 진행합니다."
+              }
+            ]
+          };
+        case 3:
+          return {
+            title: "클린앤저크 3주차 Heavy Floating & Conditioning",
+            parts: [
+              {
+                name: "역도 A (Rest: 자율)",
+                desc: "1x [ 1 Floating Clean + 1 Front Squat + 2 Split Jerks ] - 4 Sets",
+                sets: [
+                  { pct: 82, weight: roundToPlate(rm * 0.82), note: "1~2세트 코어 기립 정위치" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "3~4세트 쇄골 프레임 고정력 완수" }
+                ],
+                notes: "82-85% 구역의 묵직한 가중치 영역에서 중심 통제력 장력 가동에 주력하세요."
+              },
+              {
+                name: "역도 B (For Time: 8 Mins Limit)",
+                desc: "9-7-5-3 Clean & Jerks Progression",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "9 C&J: 빠른 턴오버" },
+                  { pct: 60, weight: roundToPlate(rm * 0.60), note: "7 C&J: 수직 드라이브 확보" },
+                  { pct: 70, weight: roundToPlate(rm * 0.70), note: "5 C&J: 쇄골 하중 제어" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "3 C&J: 폭발 스냅 기전" }
+                ],
+                notes: "단시간 기량과 전신의 무산소 지구력을 한계 타격하는 실전형 컨디셔닝입니다."
+              }
+            ]
+          };
+        case 4:
+          return {
+            title: "클린앤저크 4주차 Velocity Peak & Clean Volume",
+            parts: [
+              {
+                name: "역도 A (Every 1:15 for 6:15)",
+                desc: "1x [ 1 Squat Clean + 1 Front Squat + 1 Push Jerk + 1 Split Jerk ] - 5 Sets",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "1세트 가속 수용" },
+                  { pct: 56, weight: roundToPlate(rm * 0.56), note: "2세트 수직 탄성 활용" },
+                  { pct: 62, weight: roundToPlate(rm * 0.62), note: "3세트 골반 락아웃 제어" },
+                  { pct: 68, weight: roundToPlate(rm * 0.68), note: "4세트 하중 잠금" },
+                  { pct: 75, weight: roundToPlate(rm * 0.75), note: "5세트 타깃 돌파 성공" }
+                ],
+                notes: "짧은 세트 내부 간격 속에서 수직 정위치 중심선 유도를 정밀하게 제어하십시오."
+              },
+              {
+                name: "역도 B (Every 2:30 for 12:30)",
+                desc: "1x [ 1 Clean + 2 Split Jerks ] - 5 Sets",
+                sets: [
+                  { pct: 70, weight: roundToPlate(rm * 0.70), note: "Sets 1-2" },
+                  { pct: 78, weight: roundToPlate(rm * 0.78), note: "Sets 3-4" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Set 5 (목표 85% 완수)" }
+                ],
+                notes: "두 번째 저크 랜딩 동작 시 뒤꿈치 발목 정접력을 끝까지 지탱해야 중심이 흐트러지지 않습니다."
+              }
+            ]
+          };
+        case 5:
+          return {
+            title: "클린앤저크 5주차 Absolute Endurance & Power Complex",
+            parts: [
+              {
+                name: "역도 A (Every 2 mins for 6 mins)",
+                desc: "1x [ 1 Squat Clean + 3 Front Squats + 5 Push Presses + 7 Push Jerks ] - Unbroken / Touch & Go",
+                sets: [
+                  { pct: 35, weight: roundToPlate(rm * 0.35), note: "1세트 가동력 회복" },
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "2세트 부하 통제" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "3세트 대산소 부채 저항 성공" }
+                ],
+                notes: "언브로큰 가동 완벽 수행을 기저로 장력 자극에 주안점을 둡니다."
+              },
+              {
+                name: "역도 B (Every 2:30 for 12:30)",
+                desc: "1 Clean + 1 Front Squat + 1 Jerk + Rest 10-15s + 1 Clean & Jerk",
+                sets: [
+                  { pct: 82, weight: roundToPlate(rm * 0.82), note: "초입 세트 82% 셋업" },
+                  { pct: 87, weight: roundToPlate(rm * 0.87), note: "최종 working 세트 87% 성공률 100% 장악" }
+                ],
+                notes: "세트 내부의 주어진 10-15초 짧은 간격을 타이트하게 유지하여 운동 단위를 강타하세요."
+              }
+            ]
+          };
+        case 6:
+          return {
+            title: "클린앤저크 6주차 Wave Loading & Progressive Speed",
+            parts: [
+              {
+                name: "역도 A (5 Mins EMOM)",
+                desc: "1 Power Clean + 1 Hang Squat Clean + 1 Front Squat + X Push Press (X = Minute number, 1 to 5)",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "Min 1: 1 Push Press" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "Min 2: 2 Push Presses" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "Min 3: 3 Push Presses" },
+                  { pct: 53, weight: roundToPlate(rm * 0.53), note: "Min 4: 4 Push Presses" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "Min 5: 5 Push Presses" }
+                ],
+                notes: "분당 누적 추가 장력 가중치 대응 훈련으로 어깨 기전 삼각근 조절력을 다듬습니다."
+              },
+              {
+                name: "역도 B (3 Waves of 3-2-1, Touch & Go)",
+                desc: "Clean & Jerk 3-2-1 Waves (Rest < 45s between sets inside wave)",
+                sets: [
+                  { pct: 67, weight: roundToPlate(rm * 0.67), note: "3 reps" },
+                  { pct: 74, weight: roundToPlate(rm * 0.74), note: "2 reps" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "1 rep" }
+                ],
+                notes: "가속 리듬 장력을 살려 기립 쇄골 안착을 확보하십시오."
+              }
+            ]
+          };
+        case 7:
+          return {
+            title: "클린앤저크 7주차 Pure Posterior Drive & Heavy Max",
+            parts: [
+              {
+                name: "역도 A (Every 1:15 for 5 mins)",
+                desc: "1x [ 3 Deadlifts + 1 Hang Squat Clean + 1 Push Press + 1 Split Jerk ]",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1세트" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "2세트" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "3세트" },
+                  { pct: 55, weight: roundToPlate(rm * 0.55), note: "4~5세트 기립근 피드백 정위치 확보" }
+                ],
+                notes: "기립 근육의 단단한 후면사슬 궤적 자극을 행 클린 캐치 동작에 직관 수혈하십시오."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "1x [ 2 Cleans + 1 Split Jerk ] - 5 Sets (Touch & Go Cleans)",
+                sets: [
+                  { pct: 77, weight: roundToPlate(rm * 0.77), note: "초입 무게 77%~80%" },
+                  { pct: 90, weight: roundToPlate(rm * 0.90), note: "최종 working 세트 당일 도달 최고 성공 한계 도달" }
+                ],
+                notes: "클린 2회는 스피드 탄성을 타이트하게 가져가고 스플릿 저크 동작 시 상체를 단단히 잠그세요."
+              }
+            ]
+          };
+        case 8:
+          return {
+            title: "클린앤저크 8주차 Zero-Miss Strategy & Heavy Singles",
+            parts: [
+              {
+                name: "역도 A (Every 2 mins for 8 mins)",
+                desc: "1x [ 2 Hang Squat Cleans + 2 Front Squats + 2 Split Jerks ] - Unbroken Complex",
+                sets: [
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "1세트 기동 확보" },
+                  { pct: 58, weight: roundToPlate(rm * 0.58), note: "2세트 쇄골 기전" },
+                  { pct: 65, weight: roundToPlate(rm * 0.65), note: "3세트 기립 고립" },
+                  { pct: 70, weight: roundToPlate(rm * 0.70), note: "4세트 한계 통제 완료" }
+                ],
+                notes: "동작 간 서둘러 리프팅하지 말고 중심축 정위치 가속에만 집중하십시오."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "Clean & Jerk 2-1-1-1-1-1-1-1 (8 Sets, No Miss Goal)",
+                sets: [
+                  { pct: 75, weight: roundToPlate(rm * 0.75), note: "Set 1: 2 reps" },
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "Sets 2-3: 1 rep" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Sets 4-5: 1 rep" },
+                  { pct: 88, weight: roundToPlate(rm * 0.88), note: "Sets 6-8: 1 rep @ 87%+" }
+                ],
+                notes: "단 하나의 실패도 없는 완전 성공을 통한 기술 안정성 주입 훈련입니다."
+              }
+            ]
+          };
+        case 9:
+          return {
+            title: "클린앤저크 9주차 Heavy Taper & Core Alignment",
+            parts: [
+              {
+                name: "역도 A (Every 1:15 for 6:15)",
+                desc: "1x [ 3 Muscle Cleans + 2 Front Squats + 1 Push Press ] - Unbroken",
+                sets: [
+                  { pct: 40, weight: roundToPlate(rm * 0.40), note: "1~2세트 발목 탄성 점검" },
+                  { pct: 45, weight: roundToPlate(rm * 0.45), note: "3~4세트 어깨 락아웃 대응" },
+                  { pct: 50, weight: roundToPlate(rm * 0.50), note: "5세트 가속 수평 지탱" }
+                ],
+                notes: "동작을 기민하고 간결하게 완성해 피로 장력을 회복시키는 세션입니다."
+              },
+              {
+                name: "역도 B (Rest: 자율)",
+                desc: "Clean & Jerk 1-1-1-1-1 (Build to 90-92% then 85% holding)",
+                sets: [
+                  { pct: 80, weight: roundToPlate(rm * 0.80), note: "기초 싱글 빌드업" },
+                  { pct: 91, weight: roundToPlate(rm * 0.91), note: "90%~92% 수준 한계 터치" },
+                  { pct: 85, weight: roundToPlate(rm * 0.85), note: "Holding 85% (4 Sets, Every 2 min)" }
+                ],
+                notes: "85% 무게 고착 리프팅의 반복 정교함을 수용하는 마감 훈련입니다."
+              }
+            ]
+          };
+        case 10:
+          return {
+            title: "클린앤저크 10주차 Peak Performance (1RM 측정)",
+            parts: [
+              {
+                name: "역도 A (20 Mins Limit 1RM Showdown)",
+                desc: "Clean & Jerk : Ultimate 1 Rep Max Target!",
+                sets: cjW10Routine.map(step => ({
+                  pct: step.percentage,
+                  weight: roundToPlate(rm * (step.percentage / 100)),
+                  note: step.reps
+                })),
+                notes: "정지 없는 가속력을 완벽 분출하여 일생 일대의 대기록을 셋업하십시오."
+              },
+              {
+                name: "역도 B (Every 2 mins for 6 mins)",
+                desc: "1x [ 1 Squat Clean + 1 Front Squat + 1 Split Jerk ] @ 80% of today's new 1RM",
+                sets: [
+                  { pct: 80, weight: "오늘 달성한 기록의 80% 자동 적용", note: "각인용 싱글 3세트 연속 수행" }
+                ],
+                notes: "달성해 낸 무게 탄성을 안정적으로 뇌 신경계에 인그레이빙하며 마무리 짓습니다."
+              }
+            ]
+          };
+        default:
+          return null;
+      }
+    }
+    
+    else if (workout === 'front-squat') {
+      const fsPlan = [
+        { week: 0, title: "프론트 스쿼트 0주차: 1RM 진단", sets: [{ reps: "Build to a 1RM in 20 mins", pct: 100, weight: rm, note: "완벽한 포지션에서 측정" }], notes: "자신의 무결점 기동선 기반 1RM 자격을 확인하십시오." },
+        { week: 1, title: "프론트 스쿼트 1주차: High Volume", sets: [
+          { reps: "Front Squat 1x10", pct: 60, weight: roundToPlate(rm * 0.60), note: "1세트: 복압 긴장 유지" },
+          { reps: "Front Squat 1x10", pct: 60, weight: roundToPlate(rm * 0.60), note: "2세트: 흉추 거상 셋업" },
+          { reps: "Front Squat 1x10", pct: 65, weight: roundToPlate(rm * 0.65), note: "3세트: 발가락 밀착 장력" },
+          { reps: "Front Squat 1x10", pct: 70, weight: roundToPlate(rm * 0.70), note: "4세트: 상체 가슴 프레임 잠금" }
+        ], notes: "각 세트 간 온전히 3분 동안 휴식하세요." },
+        { week: 2, title: "프론트 스쿼트 2주차: Hypertrophy Phase", sets: [
+          { reps: "Front Squat 1x12", pct: 60, weight: roundToPlate(rm * 0.60), note: "1세트: 고볼륨 대응" },
+          { reps: "Front Squat 1x10", pct: 67, weight: roundToPlate(rm * 0.67), note: "2세트: 기립 유지" },
+          { reps: "Front Squat 1x8", pct: 70, weight: roundToPlate(rm * 0.70), note: "3세트: 완곡한 안착 수축" },
+          { reps: "Front Squat 1x8", pct: 72, weight: roundToPlate(rm * 0.72), note: "4세트: 대퇴사두근 타겟팅" }
+        ], notes: "세트 간 최대 4분 휴식을 넘기지 않도록 단련합니다." },
+        { week: 3, title: "프론트 스쿼트 3주차: Overload Progression", sets: [
+          { reps: "Front Squat 1x10", pct: 65, weight: roundToPlate(rm * 0.65), note: "1세트: 수축 조절" },
+          { reps: "Front Squat 1x10", pct: 66, weight: roundToPlate(rm * 0.65) + 5, note: "2세트: 미세 증량" },
+          { reps: "Front Squat 1x10", pct: 70, weight: roundToPlate(rm * 0.70), note: "3세트: 골반 안정" },
+          { reps: "Front Squat 1x10", pct: 71, weight: roundToPlate(rm * 0.70) + 5, note: "4세트: 무결점 돌파" }
+        ], notes: "세트 간 최소 3분 이상 최대 4분의 규칙적인 완전 휴식을 부여하세요." },
+        { week: 4, title: "프론트 스쿼트 4주차: 10RM 진단 일지", sets: [
+          { reps: "Establish a 10RM in 15 mins", pct: 75, weight: roundToPlate(rm * 0.75), note: "오늘의 인생 최고 10회 연속 무게 측정" },
+          { reps: "Front Squat 3x8 Back-off Sets", pct: 68, weight: "10RM 무게 그대로 유지", note: "3세트 동일 중량 백오프 수행" },
+          { reps: "Front Squat 3x7-8 (Advanced)", pct: 68, weight: "90% of Today's 10RM", note: "10RM 달성 중량의 90%로 조절 수행" }
+        ], notes: "15분 시간 이내에 무겁고 정직한 10RM 한계치를 쟁취하십시오." },
+        { week: 5, title: "프론트 스쿼트 5주차: Strength Shift", sets: [
+          { reps: "Front Squat 1x12", pct: 60, weight: roundToPlate(rm * 0.60), note: "1세트: 정렬 집중" },
+          { reps: "Front Squat 1x10", pct: 70, weight: roundToPlate(rm * 0.70), note: "2세트: 대퇴 하중 부하" },
+          { reps: "Front Squat 1x8", pct: 75, weight: roundToPlate(rm * 0.75), note: "3세트: 복압 최대화" },
+          { reps: "Front Squat 1x6", pct: 80, weight: roundToPlate(rm * 0.80), note: "4세트: 80% 고중량 스쿼트 완수" }
+        ], notes: "세트 간 휴식은 4분을 완전히 부여합니다." },
+        { week: 6, title: "프론트 스쿼트 6주차: Every 3 mins EMOM", sets: [
+          { reps: "8 Front Squats - Round 1", pct: 70, weight: roundToPlate(rm * 0.70), note: "Round 1: 70% 기본 가동" },
+          { reps: "8 Front Squats - Round 2", pct: 73, weight: roundToPlate(rm * 0.73), note: "Round 2: 점진 대퇴 압박 가산" },
+          { reps: "8 Front Squats - Round 3", pct: 76, weight: roundToPlate(rm * 0.76), note: "Round 3: 기립 장력 지탱" },
+          { reps: "8 Front Squats - Round 4", pct: 80, weight: roundToPlate(rm * 0.80), note: "Round 4: 80% 도달 완성" }
+        ], notes: "매 3분마다 한 세트씩 완수하여 총 12분간 진행합니다." },
+        { week: 7, title: "프론트 스쿼트 7주차: Heavy Loading Peak", sets: [
+          { reps: "Front Squat 1x8", pct: 70, weight: roundToPlate(rm * 0.70), note: "1세트: 흉추 기립 유지" },
+          { reps: "Front Squat 1x8", pct: 70, weight: roundToPlate(rm * 0.70), note: "2세트: 발바닥 접지 장력 고착" },
+          { reps: "Front Squat 1x6", pct: 80, weight: roundToPlate(rm * 0.80), note: "3세트: 최고 파워 드라이브" },
+          { reps: "Front Squat 1x6", pct: 83, weight: roundToPlate(rm * 0.83), note: "4세트: 무결점 완수" }
+        ], notes: "각 세트는 당일 가장 무겁고 완벽한 궤도의 무게로 제어하십시오." },
+        { week: 8, title: "프론트 스쿼트 8주차: 10RM 기록의 날", sets: [
+          { reps: "Establish a 10RM in 20 mins", pct: 79, weight: roundToPlate(rm * 0.79), note: "자신의 한계를 깨부수는 10회 논스톱 수립 도전" },
+          { reps: "Build up Guidance Sets", pct: 78, weight: "78%~80% of 1RM Front Squat", note: "세트당 3-5회 가량 수행하여 10RM 접근 조율" }
+        ], notes: "가장 정석적인 자세의 무거운 10RM 기록을 수립하십시오." },
+        { week: 9, title: "프론트 스쿼트 9주차: New 1RM 측정 전역", sets: [
+          { reps: "Build to a 1RM in 20 mins", pct: 100, weight: rm, note: "인생 최고의 프론트 스쿼트 신기록 측정 시도!" }
+        ], notes: "20분간 완벽하게 중심축을 사수하며 한계 중량 1RM을 지배하세요." }
+      ];
+
+      const currentPlan = fsPlan.find(p => p.week === week);
+      if (!currentPlan) return null;
+
+      return {
+        title: currentPlan.title,
+        parts: [
+          {
+            name: `프론트 스쿼트 워크아웃`,
+            desc: `본세트 구성 정보`,
+            sets: currentPlan.sets.map(s => ({
+              pct: s.pct,
+              weight: typeof s.weight === 'string' ? s.weight : s.weight,
+              reps: s.reps,
+              note: s.note
+            })),
+            notes: currentPlan.notes
+          }
+        ]
+      };
+    }
+    return null;
+  };
+
+  const getStrengthSession = (workout, week) => {
+    const key = getRMKey(workout);
+    const oneRM = oneRepMax[key] || 100;
+    const rm5 = calc5RM(oneRM);
+    
+    const weekParams = {
+      1: { name: "Week 1", intensityPct: 86.5, reps: "5 sets x 5 reps", desc: "5RM의 85%~88% 수준 부하 (86.5% 적용)" },
+      2: { name: "Week 2", intensityPct: 90.0, reps: "5 sets x 5 reps", desc: "5RM의 90% 수준 부하" },
+      3: { name: "Week 3", intensityPct: 93.0, reps: "4 sets x 5 reps", desc: "5RM의 93% 수준 부하 (볼륨 점증 조절)" },
+      4: { name: "Week 4", intensityPct: 96.0, reps: "3 sets x 5 reps", desc: "5RM의 96% 수준 부하 (피크 준비 고밀도)" },
+      5: { name: "Week 5", intensityPct: 98.0, reps: "2 sets x 5 reps", desc: "5RM의 98% 수준 부하 (최고 자극 돌입)" },
+      6: { name: "Week 6", intensityPct: 101.0, reps: "2 sets x 5 reps", desc: "5RM의 101% 수준 부하 (새 최고기록 도전)" }
+    };
+
+    const currentParam = weekParams[week];
+    if (!currentParam) return null;
+
+    const targetWeight = roundToPlate(rm5 * (currentParam.intensityPct / 100));
+    const setsCount = week === 3 ? 4 : (week === 4 ? 3 : (week >= 5 ? 2 : 5));
+    
+    const setsList = Array.from({ length: setsCount }).map((_, idx) => ({
+      pct: Math.round((targetWeight / oneRM) * 100),
+      weight: targetWeight,
+      reps: "5 reps",
+      note: `Working Set ${idx + 1} (${currentParam.intensityPct}% of 5RM)`
+    }));
+
+    return {
+      title: `${currentParam.name}: Pendlay Cycle 스트렝스`,
+      parts: [
+        {
+          name: `${workout === 'back-squat' ? '백 스쿼트' : workout === 'deadlift' ? '데드리프트' : 'OHP'} 본세팅`,
+          desc: `${currentParam.reps} 수행 완료 (지수: ${currentParam.intensityPct}% of 5RM)`,
+          sets: setsList,
+          notes: currentParam.desc
+        }
+      ],
+      coachingNotes: [
+        "스트렝스는 고도 기립근 긴장과 뇌-신경 피로 회복을 유기적으로 연결해야 합니다. 세트 중간 최소 3분 이상 정숙하게 복압을 고르며 완벽히 쉬어주십시오.",
+        "수행 시 발가락 끝자락이 흔들리지 않도록 발바닥 접지를 완벽하게 움켜잡아야 전신 지면 지탱 반사 작용이 활성화됩니다.",
+        "Week 6 최고 도달 중량 훈련 시, 반드시 파워 렉 내 세이프티 가이드 바가 완벽히 고정되어 있는지 재확인 후 안전하게 진입하세요."
+      ]
+    };
+  };
+
+  // 체조 EMOM 처방량 동적 계산기
+  const getGymnasticsSession = (comboId) => {
+    const combo = gymCombos.find(c => c.id === comboId);
+    if (!combo) return null;
+
+    const moveAObj = findMovement(combo.moveA);
+    const moveBObj = findMovement(combo.moveB);
+
+    const calcTargetReps = (maxVal, moveType) => {
+      if (maxVal === 0) return 0;
+      if (moveType === 'hsw') return Math.max(5, Math.round(maxVal * 0.4));
+      if (moveType === 'ww') return Math.max(1, Math.min(4, Math.round(maxVal * 0.5)));
+      return Math.max(2, Math.round(maxVal * 0.35));
+    };
+
+    const targetA = calcTargetReps(moveAObj.max, combo.moveA);
+    const targetB = calcTargetReps(moveBObj.max, combo.moveB);
+
+    return {
+      title: `Gymnastics EMOM 10 Min (조합 #${combo.id})`,
+      comboName: `${moveAObj.label} / ${moveBObj.label}`,
+      style: combo.style,
+      moveA: moveAObj.label,
+      moveB: moveBObj.label,
+      maxA: moveAObj.max,
+      maxB: moveBObj.max,
+      targetA,
+      targetB,
+      unitA: moveAObj.unit,
+      unitB: moveBObj.unit,
+      coachingNotes: [
+        "체조 EMOM은 일정한 호흡 사이클 유지가 기량 극대화의 지표가 됩니다. 각 미션 세트는 무조건 35~40초 내로 종료하여 20초의 휴식을 일정하게 획득해야 완주 가능합니다.",
+        "키핑 스윙 시 코어가 완전히 무너지면 관절과 어깨 인대에 급격한 충격이 유도됩니다. 완급 조절이 실패할 때는 즉시 처방 개수를 1~2회 하향 유연 조치하세요.",
+        "밀어올리는 기교와 당기는 기교의 전신 동조를 확인하는 복합 시퀀스 세션입니다."
+      ]
+    };
+  };
+
+  // 주차 클릭 시 세션 가중 전환
+  const startSession = (weekOrCombo) => {
+    if (selectedSport === 'gymnastics') {
+      setSelectedGymComboId(weekOrCombo);
+    } else {
+      setSelectedWeek(weekOrCombo);
+    }
+    setLogStep('session');
+  };
+
+  // --- 5. 동작 및 조합 추가/삭제 함수들 ---
+  const handleAddMovement = (e) => {
+    e.preventDefault();
+    if (!newMoveKey || !newMoveLabel) return;
+
+    const cleanedKey = newMoveKey.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (gymMovements.some(m => m.key === cleanedKey)) {
+      setConfirmModal({
+        isOpen: true,
+        title: '입력 오류',
+        message: '이미 존재하는 동작 식별 키(영어 영문/숫자)입니다.',
+        onConfirm: () => setConfirmModal(prev => ({ ...prev, isOpen: false }))
+      });
+      return;
+    }
+
+    const newMove = {
+      key: cleanedKey,
+      label: newMoveLabel.trim(),
+      unit: newMoveUnit,
+      max: Number(newMoveMax) || 10
+    };
+
+    setGymMovements(prev => [...prev, newMove]);
+    setNewMoveKey('');
+    setNewMoveLabel('');
+    setNewMoveMax(10);
+  };
+
+  const handleDeleteMovement = (keyToDelete) => {
+    setConfirmModal({
+      isOpen: true,
+      title: '체조 동작 삭제',
+      message: `이 동작을 삭제하면 해당 동작을 사용하는 모든 EMOM 조합 훈련 정보도 함께 삭제됩니다. 계속하시겠습니까?`,
+      onConfirm: () => {
+        setGymMovements(prev => prev.filter(m => m.key !== keyToDelete));
+        setGymCombos(prev => prev.filter(c => c.moveA !== keyToDelete && c.moveB !== keyToDelete));
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
+  const handleAddCombo = (e) => {
+    e.preventDefault();
+    if (!newComboMoveA || !newComboMoveB) return;
+
+    const nextId = gymCombos.length > 0 ? Math.max(...gymCombos.map(c => c.id)) + 1 : 1;
+    const newCombo = {
+      id: nextId,
+      moveA: newComboMoveA,
+      moveB: newComboMoveB,
+      style: newComboStyle.trim() || '사용자 지정 설정 조합'
+    };
+
+    setGymCombos(prev => [...prev, newCombo]);
+    setNewComboMoveA('');
+    setNewComboMoveB('');
+    setNewComboStyle('');
+  };
+
+  const handleDeleteCombo = (idToDelete) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'EMOM 조합 삭제',
+      message: '선택하신 EMOM 조합을 목록에서 삭제하시겠습니까?',
+      onConfirm: () => {
+        setGymCombos(prev => prev.filter(c => c.id !== idToDelete));
+        setConfirmModal(prev => ({ ...prev, isOpen: false }));
+      }
+    });
+  };
+
+  const resetAllData = () => {
+    try {
+      localStorage.removeItem('jamjam_1rm_pro_lbs_v4');
+      localStorage.removeItem('jamjam_gym_moves_v4');
+      localStorage.removeItem('jamjam_gym_combos_v4');
+    } catch (e) {}
+
+    setOneRepMax({
+      snatch: 175,
+      cleanJerk: 220,
+      frontSquat: 265,
+      backSquat: 315,
+      deadlift: 365,
+      ohp: 135
+    });
+
+    setGymMovements([
+      { key: 'spu', label: '엄격 풀업 (Strict Pull-Up)', unit: '회', max: 15 },
+      { key: 'hspu', label: '물구나무 푸시업 (HSPU)', unit: '회', max: 20 },
+      { key: 'bmu', label: '바 머슬업 (Bar Muscle-Up)', unit: '회', max: 8 },
+      { key: 'ww', label: '월 워크 (Wall Walk)', unit: '회', max: 5 },
+      { key: 'bpu', label: '나비 풀업 (Butterfly Pull-Up)', unit: '회', max: 25 },
+      { key: 'hsw', label: '물구나무 서서 걷기 (HS Walk)', unit: 'm', max: 15 },
+      { key: 'ctb', label: '체스트 투 바 (Chest to Bar)', unit: '회', max: 18 }
+    ]);
+
+    setGymCombos([
+      { id: 1, moveA: 'spu', moveB: 'hspu', style: '상체 수직 밀고 당기기 근력 단련' },
+      { id: 2, moveA: 'bmu', moveB: 'ww', style: '최상급 기교 및 어깨 수직 정렬 스트레스 대응' },
+      { id: 3, moveA: 'bpu', moveB: 'hsw', style: '실전 스피드 및 코어 제어 융합' },
+      { id: 4, moveA: 'ctb', moveB: 'spu', style: '단기간 당기기 무산소 한계 역치 확장' },
+      { id: 5, moveA: 'hspu', moveB: 'bmu', style: '상체 체조 폭발적 복합 세션' },
+      { id: 6, moveA: 'hsw', moveB: 'ctb', style: '어깨 수직 고립 하중 가속 및 리드미컬 풀업' },
+      { id: 7, moveA: 'ww', moveB: 'bpu', style: '전인 전면 활성화 및 키핑 파워의 결합' },
+      { id: 8, moveA: 'spu', moveB: 'hspu', style: '어깨 대칭 밸런스 복원 루틴' },
+      { id: 9, moveA: 'bmu', moveB: 'ww', style: '상체 상호 보완 협응력 고도 유지' },
+      { id: 10, moveA: 'bpu', moveB: 'hsw', style: '경기 시간 단축을 위한 코디네이션' }
+    ]);
+
+    setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: null });
+    setActiveMenu('log');
+    setLogStep('sport-select');
+  };
+
+  // 데이터 로드 판정 도우미
+  const currentSessionData = selectedSport === 'weightlifting' 
+    ? getWeightliftingSession(selectedWorkout, selectedWeek)
+    : selectedSport === 'strength' 
+    ? getStrengthSession(selectedWorkout, selectedWeek)
+    : null;
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-mono text-sm relative">
+      
+      {/* 초미니멀 상단 헤더 */}
+      <header className="border-b border-slate-300 bg-white px-6 py-4">
+        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h1 className="font-bold text-lg tracking-tight flex items-center gap-2">
+              <Icons.ClipboardList />
+              <span>JAMJAM ATHLETICS LOG</span>
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">선수용 스트렝스 및 컨디셔닝 수축 일지</p>
+          </div>
+          
+          {/* 메뉴 탭 */}
+          <div className="flex gap-1 bg-slate-100 p-1 rounded border border-slate-200">
+            <button
+              onClick={() => { setActiveMenu('log'); setLogStep('sport-select'); }}
+              className={`px-3 py-1 text-xs font-bold rounded flex items-center gap-1.5 transition-colors ${activeMenu === 'log' ? 'bg-white text-slate-900 border border-slate-300 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+            >
+              <Icons.BookOpen />
+              <span>훈련 일지</span>
+            </button>
+            <button
+              onClick={() => setActiveMenu('settings')}
+              className={`px-3 py-1 text-xs font-bold rounded flex items-center gap-1.5 transition-colors ${activeMenu === 'settings' ? 'bg-white text-slate-900 border border-slate-300 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
+            >
+              <Icons.Settings />
+              <span>동작 / 조합 설정</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* 메인 콘텐츠 영역 */}
+      <main className="flex-1 max-w-4xl w-full mx-auto p-6 flex flex-col gap-6">
+        
+        {/* ==================== 1. 훈련 일지 탭 ==================== */}
+        {activeMenu === 'log' && (
+          <div className="flex flex-col gap-6">
+            
+            {/* [STEP 1] 대분류 종목 선택 */}
+            {logStep === 'sport-select' && (
+              <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-4">
+                <h2 className="font-bold text-base border-b border-slate-200 pb-2 text-slate-800">
+                  훈련 세션 선택
+                </h2>
+                <div className="flex flex-col gap-2">
+                  <button 
+                    onClick={() => {
+                      setSelectedSport('weightlifting');
+                      setSelectedWorkout('snatch');
+                      setLogStep('week-select');
+                    }}
+                    className="w-full text-left p-4 rounded border border-slate-300 hover:border-slate-800 bg-slate-50 hover:bg-white transition-all flex justify-between items-center"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900">1. 역도 (Weightlifting)</span>
+                      <p className="text-xs text-slate-500 mt-1">스내치 / 클린앤저크 / 프론트 스쿼트 수축 프로그래밍</p>
+                    </div>
+                    <Icons.ChevronRight />
+                  </button>
+
+                  <button 
+                    onClick={() => {
+                      setSelectedSport('strength');
+                      setSelectedWorkout('back-squat');
+                      setLogStep('week-select');
+                    }}
+                    className="w-full text-left p-4 rounded border border-slate-300 hover:border-slate-800 bg-slate-50 hover:bg-white transition-all flex justify-between items-center"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900">2. 스트렝스 (Strength)</span>
+                      <p className="text-xs text-slate-500 mt-1">백 스쿼트 / 데드리프트 / OHP 펜들레이 사이클</p>
+                    </div>
+                    <Icons.ChevronRight />
+                  </button>
+
+                  <button 
+                    onClick={() => {
+                      setSelectedSport('gymnastics');
+                      setSelectedWorkout('gymnastics-emom');
+                      setLogStep('week-select');
+                    }}
+                    className="w-full text-left p-4 rounded border border-slate-300 hover:border-slate-800 bg-slate-50 hover:bg-white transition-all flex justify-between items-center"
+                  >
+                    <div>
+                      <span className="font-bold text-slate-900">3. 체조 (Gymnastics)</span>
+                      <p className="text-xs text-slate-500 mt-1">10분 EMOM 복합 페어링 맞춤 횟수 자동 산출</p>
+                    </div>
+                    <Icons.ChevronRight />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* [STEP 2] 상세 주차 및 조합 분류 필터링 */}
+            {logStep === 'week-select' && (
+              <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-6">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <button 
+                    onClick={() => setLogStep('sport-select')}
+                    className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 font-bold"
+                  >
+                    <Icons.ChevronLeft /> 뒤로 가기
+                  </button>
+                  <span className="text-xs font-bold bg-slate-100 px-2.5 py-1 rounded text-slate-600 uppercase border border-slate-200">
+                    {selectedSport}
+                  </span>
+                </div>
+
+                {/* 역도 제어 화면 */}
+                {selectedSport === 'weightlifting' && (
+                  <div className="flex flex-col gap-4">
+                    <div className="flex gap-2">
+                      {['snatch', 'clean-jerk', 'front-squat'].map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setSelectedWorkout(type)}
+                          className={`flex-1 py-2 text-xs font-bold rounded transition-colors border ${selectedWorkout === type ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100'}`}
+                        >
+                          {type === 'snatch' ? '스내치 (10주)' : type === 'clean-jerk' ? '클린앤저크 (10주)' : '프론트 스쿼트 (9주)'}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-2">
+                      {Array.from({ length: 10 }).map((_, idx) => {
+                        const weekNum = selectedWorkout === 'front-squat' ? idx : idx + 1;
+                        if (selectedWorkout === 'front-squat' && weekNum > 9) return null;
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() => startSession(weekNum)}
+                            className="bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded p-3 text-center transition-colors font-bold text-xs"
+                          >
+                            WEEK {weekNum}
+                            <span className="block text-[9px] text-slate-400 font-normal mt-0.5">
+                              {selectedWorkout === 'front-squat' && weekNum === 0 ? '기초진단' : '본세션'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 스트렝스 제어 화면 */}
+                {selectedSport === 'strength' && (
+                  <div className="flex flex-col gap-4">
+                    <div className="flex gap-2">
+                      {['back-squat', 'deadlift', 'ohp'].map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setSelectedWorkout(type)}
+                          className={`flex-1 py-2 text-xs font-bold rounded transition-colors border ${selectedWorkout === type ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-600 border-slate-300 hover:bg-slate-100'}`}
+                        >
+                          {type === 'back-squat' ? '백 스쿼트' : type === 'deadlift' ? '데드리프트' : 'OHP'}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 mt-2">
+                      {Array.from({ length: 6 }).map((_, idx) => {
+                        const weekNum = idx + 1;
+                        return (
+                          <button
+                            key={idx}
+                            onClick={() => startSession(weekNum)}
+                            className="bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded p-3 text-center transition-colors font-bold text-xs"
+                          >
+                            WEEK {weekNum}
+                            <span className="block text-[9px] text-emerald-600 font-semibold mt-0.5">
+                              {weekNum === 1 ? '85-88%' : weekNum === 2 ? '90%' : weekNum === 3 ? '93%' : weekNum === 4 ? '96%' : weekNum === 5 ? '98%' : '101%'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 체조 동적 EMOM 조합 리스트업 */}
+                {selectedSport === 'gymnastics' && (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-xs text-slate-500 font-bold mb-2">원하시는 EMOM 훈련 조합을 선택하십시오:</span>
+                    {gymCombos.length === 0 ? (
+                      <div className="p-8 text-center border border-dashed border-slate-300 text-slate-400 text-xs">
+                        동작/조합 설정 탭에서 직접 EMOM 조합을 만들어 추가해 주세요.
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {gymCombos.map((combo) => {
+                          const sessionData = getGymnasticsSession(combo.id);
+                          if (!sessionData) return null;
+                          return (
+                            <button
+                              key={combo.id}
+                              onClick={() => {
+                                setSelectedGymComboId(combo.id);
+                                setLogStep('session');
+                              }}
+                              className="text-left bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded p-3 flex justify-between items-center transition-colors"
+                            >
+                              <div>
+                                <div className="text-xs font-bold text-slate-800">Combo #{combo.id}: {sessionData.comboName}</div>
+                                <span className="text-[9px] text-slate-400">{combo.style}</span>
+                              </div>
+                              <span className="text-[10px] font-bold text-emerald-600">
+                                {sessionData.targetA}{sessionData.unitA} / {sessionData.targetB}{sessionData.unitB}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* [STEP 3] 일지 상세 출력 시트 */}
+            {logStep === 'session' && (
+              <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-6">
+                
+                {/* 세션 상단 정보 바 */}
+                <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                  <button 
+                    onClick={() => setLogStep('week-select')}
+                    className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 font-bold"
+                  >
+                    <Icons.ChevronLeft /> 리스트로 가기
+                  </button>
+
+                  {!['gymnastics'].includes(selectedSport) && (
+                    <div className="flex items-center gap-1.5 border border-slate-300 p-0.5 rounded text-[10px] font-bold bg-slate-50">
+                      <span className="px-1.5 text-slate-400">바벨 무게 설정 (LBS):</span>
+                      <button 
+                        onClick={() => setBarWeight(45)}
+                        className={`px-1.5 py-0.5 rounded ${barWeight === 45 ? 'bg-slate-800 text-white' : 'text-slate-600'}`}
+                      >
+                        45lbs (표준바)
+                      </button>
+                      <button 
+                        onClick={() => setBarWeight(35)}
+                        className={`px-1.5 py-0.5 rounded ${barWeight === 35 ? 'bg-slate-800 text-white' : 'text-slate-600'}`}
+                      >
+                        35lbs (경량바)
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* 메인 식별 타이틀 */}
+                <div>
+                  <span className="text-xs text-emerald-600 font-bold tracking-widest uppercase">
+                    {selectedSport === 'weightlifting' ? `역도 (WEIGHTLIFTING) > ${selectedWorkout}` : selectedSport === 'strength' ? `스트렝스 (STRENGTH) > ${selectedWorkout}` : '체조 EMOM (GYMNASTICS)'}
+                  </span>
+                  <h2 className="text-xl font-bold text-slate-900 mt-1">
+                    {selectedSport === 'weightlifting' && getWeightliftingSession(selectedWorkout, selectedWeek)?.title}
+                    {selectedSport === 'strength' && getStrengthSession(selectedWorkout, selectedWeek)?.title}
+                    {selectedSport === 'gymnastics' && getGymnasticsSession(selectedGymComboId)?.title}
+                  </h2>
+                </div>
+
+                {/* 스포츠 과학 기반 워밍업 세션 (LBS 단위 완벽 계산) */}
+                {!['gymnastics'].includes(selectedSport) && (
+                  <div className="border border-amber-300 bg-amber-50/50 rounded p-4 flex flex-col gap-3">
+                    <h3 className="font-bold text-xs text-amber-800 flex items-center gap-2">
+                      <Icons.Flame />
+                      <span>스포츠 과학 워밍업 세션 (Warm-Up Protocol in LBS)</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      본 세션에 진입하기 전, 부상 예방 및 운동 단위(Motor Unit) 활성화를 위해 순서대로 진행하십시오.
+                    </p>
+
+                    <div className="flex flex-col gap-2 mt-1">
+                      {getWarmupProtocol(selectedWorkout).map((set) => (
+                        <div key={set.step} className="p-2.5 bg-white border border-slate-200 rounded flex flex-col sm:flex-row justify-between sm:items-center gap-1 text-xs">
+                          <div className="flex items-center gap-2">
+                            <span className="font-extrabold text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">단계 {set.step}</span>
+                            <span className="font-extrabold text-slate-900 text-sm">{set.weight}lbs</span>
+                            <span className="font-bold text-slate-700">× {set.reps}</span>
+                            {set.pct > 0 && <span className="text-[9px] text-slate-400">({set.pct}% 1RM)</span>}
+                          </div>
+                          <span className="text-[11px] text-slate-500 font-medium italic">{set.note}</span>
+                          <span className="text-[10px] text-slate-400 font-bold border-t sm:border-t-0 sm:border-l sm:border-slate-150 sm:pl-3">
+                            원판: {calculatePlates(set.weight, barWeight)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 훈련 시트 본문 리스트 (LBS 단위 원판 정보 완전 연동) */}
+                <div className="border-t border-b border-slate-200 py-4 flex flex-col gap-6">
+                  
+                  {/* 역도(스내치, 클린저크, 프론트스쿼트) 및 스트렝스 세션 통합 렌더러 */}
+                  {!['gymnastics'].includes(selectedSport) && currentSessionData && (
+                    <div className="flex flex-col gap-6">
+                      {currentSessionData.parts && currentSessionData.parts.map((part, pIdx) => (
+                        <div key={pIdx} className="flex flex-col gap-2">
+                          <div className="text-xs font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded border border-slate-200 self-start">
+                            {part.name}
+                          </div>
+                          <p className="text-xs font-bold text-slate-700 italic px-1">➡️ {part.desc}</p>
+                          
+                          <div className="flex flex-col border border-slate-200 rounded divide-y divide-slate-150 mt-1 bg-slate-50">
+                            {part.sets && part.sets.map((set, sIdx) => (
+                              <div key={sIdx} className="p-3 flex flex-col sm:flex-row justify-between sm:items-center gap-1.5 text-xs">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-slate-500">SET {sIdx + 1} :</span>
+                                  {set.reps && <span className="font-bold text-slate-800">{set.reps}</span>}
+                                  <span className="font-bold text-slate-950 text-sm">
+                                    {typeof set.weight === 'number' ? `${set.weight}lbs` : set.weight}
+                                  </span>
+                                  {set.pct > 0 && (
+                                    <span className="text-[10px] text-slate-500 font-bold bg-slate-200 px-1 py-0.5 rounded">
+                                      {selectedSport === 'strength' ? `${set.pct}% of 1RM` : `${set.pct}%`}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-slate-650 font-medium text-[11px]">{set.note}</div>
+                                <div className="text-slate-500 text-[10px] font-semibold sm:border-l sm:border-slate-200 sm:pl-3">
+                                  원판세팅: {calculatePlates(set.weight, barWeight)}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          {part.notes && (
+                            <p className="text-[10px] text-slate-500 bg-slate-100 p-2 rounded italic">지침: {part.notes}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 체조 EMOM 10분 처방 */}
+                  {selectedSport === 'gymnastics' && (
+                    <div className="flex flex-col gap-4">
+                      {getGymnasticsSession(selectedGymComboId) ? (
+                        <div className="bg-slate-50 border border-slate-200 rounded p-4 flex flex-col gap-3">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="text-slate-600 font-bold">짝수 분 (Even Min: 0, 2, 4, 6, 8)</span>
+                            <span className="bg-slate-800 text-white font-bold px-2 py-1 rounded text-[11px]">
+                              {getGymnasticsSession(selectedGymComboId)?.moveA} ➡️ <span className="underline">{getGymnasticsSession(selectedGymComboId)?.targetA}{getGymnasticsSession(selectedGymComboId)?.unitA}</span>
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center text-xs border-t border-slate-200 pt-3">
+                            <span className="text-slate-600 font-bold">홀수 분 (Odd Min: 1, 3, 5, 7, 9)</span>
+                            <span className="bg-slate-800 text-white font-bold px-2 py-1 rounded text-[11px]">
+                              {getGymnasticsSession(selectedGymComboId)?.moveB} ➡️ <span className="underline">{getGymnasticsSession(selectedGymComboId)?.targetB}{getGymnasticsSession(selectedGymComboId)?.unitB}</span>
+                            </span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center p-4 text-xs text-slate-500">
+                          훈련 조합 정보를 불러올 수 없습니다. 설정 탭을 확인해 주십시오.
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                </div>
+
+                {/* 간단 코칭가이드 메모 */}
+                <div>
+                  <h4 className="font-bold text-xs text-slate-800 flex items-center gap-1.5 mb-2">
+                    💡 필독 전술 일지 메모
+                  </h4>
+                  <ul className="list-disc pl-5 flex flex-col gap-1 text-[11px] text-slate-655 leading-relaxed">
+                    {(selectedSport === 'weightlifting' ? [
+                      "역도는 락아웃 타이밍이 전부입니다. 캐칭 직전 어깨를 강력하게 수축 상태로 장착해 주십시오.",
+                      "자세가 불안정한 세트는 과감히 증량을 유예하고, 동일 무게에서 기술적 완성도를 끝까지 연마하세요.",
+                      "세트 간 휴식 시간은 절대 조급히 단축하지 마시고 충분히 산소 부하가 해소된 후 시작하십시오."
+                    ] : selectedSport === 'strength' ? getStrengthSession(selectedWorkout, selectedWeek)?.coachingNotes : getGymnasticsSession(selectedGymComboId)?.coachingNotes)?.map((note, idx) => (
+                      <li key={idx}>{note}</li>
+                    ))}
+                  </ul>
+                </div>
+
+              </div>
+            )}
+
+          </div>
+        )}
+
+        {/* ==================== 2. 동작 / 조합 설정 탭 (LBS 완벽 연동) ==================== */}
+        {activeMenu === 'settings' && (
+          <div className="flex flex-col gap-6">
+            
+            {/* 상단 1RM 바벨 설정 필드 (LBS 적용) */}
+            <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-4">
+              <h3 className="font-bold text-sm text-slate-800 tracking-tight border-b border-slate-200 pb-2 flex items-center gap-2">
+                <Icons.Dumbbell />
+                <span>1RM 무게 설정 (바벨 리프팅 in LBS)</span>
+              </h3>
+              <p className="text-xs text-slate-500">기본 역도와 스트렝스 훈련의 자동 무게 산출 기준이 되는 수치입니다.</p>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 mt-2">
+                {[
+                  { key: 'snatch', label: '스내치 (Snatch) 1RM', sport: '역도' },
+                  { key: 'cleanJerk', label: '클린앤저크 (C&J) 1RM', sport: '역도' },
+                  { key: 'frontSquat', label: '프론트 스쿼트 (Front) 1RM', sport: '역도' },
+                  { key: 'backSquat', label: '백 스쿼트 (Back) 1RM', sport: '스트렝스' },
+                  { key: 'deadlift', label: '데드리프트 (Deadlift) 1RM', sport: '스트렝스' },
+                  { key: 'ohp', label: '오버헤드 프레스 (OHP) 1RM', sport: '스트렝스' }
+                ].map((item) => (
+                  <div key={item.key} className="flex justify-between items-center gap-3 bg-slate-50 p-2.5 rounded border border-slate-200">
+                    <div>
+                      <span className="text-xs font-bold text-slate-800">{item.label}</span>
+                      {item.sport === '스트렝스' && (
+                        <p className="text-[10px] text-emerald-600 font-bold mt-0.5">5RM 예측: {calc5RM(oneRepMax[item.key])}lbs</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <input 
+                        type="number" 
+                        value={oneRepMax[item.key]} 
+                        onChange={(e) => setOneRepMax(prev => ({ ...prev, [item.key]: Number(e.target.value) }))}
+                        className="bg-white border border-slate-300 text-slate-900 text-center text-xs font-bold w-18 py-1 rounded focus:outline-none focus:ring-1 focus:ring-slate-800"
+                      />
+                      <span className="text-xs text-slate-400 font-bold">lbs</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 체조 동작 설정 필드 */}
+            <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-6">
+              <div className="border-b border-slate-200 pb-3">
+                <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
+                  <Icons.BookOpen />
+                  <span>체조 기량 및 개별 동작 커스터마이징</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">EMOM 처방에 사용될 체조 동작들을 추가하거나 불필요한 항목을 제거할 수 있습니다.</p>
+              </div>
+
+              {/* 동작 추가 폼 */}
+              <form onSubmit={handleAddMovement} className="bg-slate-50 p-4 border border-slate-200 rounded flex flex-col gap-4">
+                <span className="text-xs font-bold text-slate-800">새로운 체조 동작 추가</span>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] text-slate-500 font-bold">식별 키 (영소문자/숫자)</label>
+                    <input 
+                      type="text" 
+                      placeholder="예: bmu, hspu" 
+                      value={newMoveKey}
+                      onChange={(e) => setNewMoveKey(e.target.value)}
+                      className="bg-white border border-slate-300 text-xs px-2.5 py-1.5 rounded focus:outline-none"
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1 sm:col-span-2">
+                    <label className="text-[10px] text-slate-500 font-bold">동작명 (표시 이름)</label>
+                    <input 
+                      type="text" 
+                      placeholder="예: 바 머슬업 (Bar Muscle-Up)" 
+                      value={newMoveLabel}
+                      onChange={(e) => setNewMoveLabel(e.target.value)}
+                      className="bg-white border border-slate-300 text-xs px-2.5 py-1.5 rounded focus:outline-none"
+                      required
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] text-slate-500 font-bold">단위 구분</label>
+                    <select 
+                      value={newMoveUnit} 
+                      onChange={(e) => setNewMoveUnit(e.target.value)}
+                      className="bg-white border border-slate-300 text-xs px-2 py-1.5 rounded focus:outline-none"
+                    >
+                      <option value="회">회 (Reps)</option>
+                      <option value="m">m (Meters)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center gap-4">
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs text-slate-600 font-bold">Max Unbroken 연속 최대 수행:</label>
+                    <input 
+                      type="number" 
+                      value={newMoveMax}
+                      onChange={(e) => setNewMoveMax(Number(e.target.value))}
+                      className="bg-white border border-slate-300 text-xs text-center font-bold w-16 py-1 rounded"
+                      min="1"
+                    />
+                    <span className="text-xs text-slate-400">{newMoveUnit}</span>
+                  </div>
+                  <button 
+                    type="submit" 
+                    className="bg-slate-900 text-white font-bold text-xs px-4 py-2 rounded hover:bg-slate-800 flex items-center gap-1"
+                  >
+                    <Icons.Plus /> 동작 추가
+                  </button>
+                </div>
+              </form>
+
+              {/* 현재 등록 동작 목록 리스트 */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-slate-800">현재 등록된 체조 동작 및 1회 최대수량 설정</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {gymMovements.map((move) => (
+                    <div key={move.key} className="p-3 bg-white border border-slate-300 rounded flex justify-between items-center">
+                      <div className="flex flex-col">
+                        <span className="text-xs font-bold text-slate-800">{move.label}</span>
+                        <span className="text-[10px] text-slate-400">키: {move.key}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1">
+                          <input 
+                            type="number" 
+                            value={move.max}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              setGymMovements(prev => prev.map(m => m.key === move.key ? { ...m, max: val } : m));
+                            }}
+                            className="bg-slate-50 border border-slate-200 text-center font-bold text-xs w-12 py-1 rounded"
+                          />
+                          <span className="text-[10px] text-slate-500">{move.unit}</span>
+                        </div>
+                        <button 
+                          onClick={() => handleDeleteMovement(move.key)}
+                          className="text-slate-400 hover:text-rose-600 p-1 transition-colors"
+                          title="동작 삭제"
+                        >
+                          <Icons.Trash />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 체조 EMOM 조합 커스텀 설정 필드 */}
+            <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-6">
+              <div className="border-b border-slate-200 pb-3">
+                <h3 className="font-bold text-sm text-slate-800 flex items-center gap-2">
+                  <Icons.ClipboardList />
+                  <span>EMOM 훈련 조합 커스텀 편집</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">서로 어울리는 매치 동작들을 조합해 원하는 10분 EMOM 워크아웃을 구성하세요.</p>
+              </div>
+
+              {/* 조합 추가 폼 */}
+              <form onSubmit={handleAddCombo} className="bg-slate-50 p-4 border border-slate-200 rounded flex flex-col gap-4">
+                <span className="text-xs font-bold text-slate-800">새로운 EMOM 조합 추가</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] text-slate-500 font-bold">동작 A (짝수 분 처방)</label>
+                    <select 
+                      value={newComboMoveA} 
+                      onChange={(e) => setNewComboMoveA(e.target.value)}
+                      className="bg-white border border-slate-300 text-xs p-2 rounded focus:outline-none"
+                      required
+                    >
+                      <option value="">동작 선택</option>
+                      {gymMovements.map(m => (
+                        <option key={m.key} value={m.key}>{m.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[10px] text-slate-500 font-bold">동작 B (홀수 분 처방)</label>
+                    <select 
+                      value={newComboMoveB} 
+                      onChange={(e) => setNewComboMoveB(e.target.value)}
+                      className="bg-white border border-slate-300 text-xs p-2 rounded focus:outline-none"
+                      required
+                    >
+                      <option value="">동작 선택</option>
+                      {gymMovements.map(m => (
+                        <option key={m.key} value={m.key}>{m.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-[10px] text-slate-500 font-bold">조합 스타일 및 타겟 요약 설명</label>
+                  <input 
+                    type="text" 
+                    placeholder="예: 상체 대칭 락아웃 밸런스 중심" 
+                    value={newComboStyle}
+                    onChange={(e) => setNewComboStyle(e.target.value)}
+                    className="bg-white border border-slate-300 text-xs px-2.5 py-2 rounded focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end">
+                  <button 
+                    type="submit" 
+                    className="bg-slate-900 text-white font-bold text-xs px-4 py-2 rounded hover:bg-slate-800 flex items-center gap-1"
+                  >
+                    <Icons.Plus /> 조합 추가
+                  </button>
+                </div>
+              </form>
+
+              {/* 현재 조합 편집 목록 리스트 */}
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-bold text-slate-800">등록된 EMOM 조합 편집</span>
+                {gymCombos.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-400 bg-slate-50 border border-slate-200">
+                    등록된 조합이 없습니다. 위 폼에서 조합을 새로 생성하세요.
+                  </div>
+                ) : (
+                  <div className="flex flex-col border border-slate-300 rounded divide-y divide-slate-200 bg-white">
+                    {gymCombos.map((combo) => {
+                      const moveAInfo = findMovement(combo.moveA);
+                      const moveBInfo = findMovement(combo.moveB);
+                      return (
+                        <div key={combo.id} className="p-3.5 flex justify-between items-center gap-4 hover:bg-slate-50 transition-colors">
+                          <div className="flex flex-col gap-1">
+                            <div className="flex items-center gap-2">
+                              <span className="bg-slate-100 text-slate-800 font-bold px-1.5 py-0.5 rounded text-[9px] border border-slate-200">ID #{combo.id}</span>
+                              <span className="text-xs font-bold text-slate-900">
+                                {moveAInfo.label} + {moveBInfo.label}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-400">{combo.style}</span>
+                          </div>
+                          
+                          <button 
+                            onClick={() => handleDeleteCombo(combo.id)}
+                            className="text-slate-400 hover:text-rose-600 p-2 transition-colors"
+                            title="조합 삭제"
+                          >
+                            <Icons.Trash />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* 초기화 트리거 섹션 */}
+            <div className="border border-slate-300 bg-white rounded p-6 flex flex-col gap-4">
+              <h3 className="font-bold text-sm text-slate-800 tracking-tight flex items-center gap-2">
+                <Icons.AlertTriangle />
+                <span>데이터 위험 구역</span>
+              </h3>
+              <p className="text-xs text-slate-500">모든 수정된 1RM, 체조 동작, EMOM 조합 목록을 초기의 완전 기본 템플릿 정보로 초기화합니다.</p>
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setConfirmModal({
+                    isOpen: true,
+                    title: '데이터 전체 리셋',
+                    message: '저장된 모든 정보가 지워지고 원래의 디폴트 가동 시나리오로 되돌아갑니다. 정말 실행하시겠습니까?',
+                    onConfirm: resetAllData
+                  })}
+                  className="bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-xs font-bold px-4 py-2 rounded transition-colors"
+                >
+                  데이터 일괄 초기화
+                </button>
+              </div>
+            </div>
+
+          </div>
+        )}
+
+      </main>
+
+      {/* ==================== 커스텀 모달 (Iframe 및 샌드박스 안정성 보증) ==================== */}
+      {confirmModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
+          <div className="bg-white border border-slate-300 rounded shadow-xl max-w-sm w-full p-6 flex flex-col gap-4">
+            <div className="flex items-center gap-2 text-slate-800 border-b border-slate-100 pb-2">
+              <h4 className="font-bold text-sm text-slate-900">{confirmModal.title}</h4>
+            </div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {confirmModal.message}
+            </p>
+            <div className="flex gap-2 justify-end text-xs font-bold pt-2">
+              <button
+                onClick={() => setConfirmModal(prev => ({ ...prev, isOpen: false }))}
+                className="px-3 py-1.5 border border-slate-300 rounded hover:bg-slate-50 transition-colors"
+              >
+                취소
+              </button>
+              <button
+                onClick={confirmModal.onConfirm}
+                className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded transition-colors"
+              >
+                확인
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 푸터 */}
+      <footer className="bg-slate-100 border-t border-slate-200 py-6 text-center text-[11px] text-slate-400 mt-auto">
+        <p>© 2026 JAMJAM ATHLETIC CLUB. PROFESSIONAL S&C PLATFORM.</p>
+        <p className="mt-0.5 text-slate-500">선수의 한계 돌파와 무결점 트레이닝을 기록합니다.</p>
+      </footer>
+    </div>
+  );
+}
